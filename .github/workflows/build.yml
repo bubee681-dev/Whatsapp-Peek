@@ -1,0 +1,38 @@
+name: Build WhatsApp Peek
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: |
+          unzip -o "$(ls *.zip | head -n1)"
+          D=$(dirname "$(find . -name settings.gradle -not -path './.git/*' | head -n1)")
+          echo "PROJ=$D" >> $GITHUB_ENV
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: 8.9
+      - name: Build APK
+        working-directory: ${{ env.PROJ }}
+        run: |
+          gradle assembleDebug --no-daemon
+          cp app/build/outputs/apk/debug/app-debug.apk ../WhatsAppPeek.apk 2>/dev/null || cp app/build/outputs/apk/debug/app-debug.apk $GITHUB_WORKSPACE/WhatsAppPeek.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: WhatsAppPeek-APK
+          path: ${{ env.PROJ }}/app/build/outputs/apk/debug/app-debug.apk
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0-${{ github.run_number }}
+          name: WhatsApp Peek v1.0 (build ${{ github.run_number }})
+          files: ${{ env.PROJ }}/app/build/outputs/apk/debug/app-debug.apk
